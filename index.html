@@ -98,7 +98,6 @@
             padding: 16px;
             box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
             transition: 0.2s;
-            cursor: pointer;
         }
 
         .update-item.latest {
@@ -110,6 +109,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
+            cursor: pointer;
         }
 
         .update-title-wrap {
@@ -141,9 +141,14 @@
         }
 
         .download-panel {
+            display: none;
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .update-item.open .download-panel {
+            display: block;
         }
 
         .file-info {
@@ -158,6 +163,7 @@
             justify-content: center;
             gap: 6px;
             width: 100%;
+            border: none;
             text-decoration: none;
             background: linear-gradient(135deg, var(--neon-green), #00b862);
             color: #04120b;
@@ -166,6 +172,23 @@
             padding: 11px 16px;
             border-radius: 12px;
             cursor: pointer;
+        }
+
+        .paste-box {
+            display: none;
+            margin-top: 10px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.35);
+            color: var(--text-main);
+            font-size: 0.88rem;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .paste-box.show {
+            display: block;
         }
     </style>
 </head>
@@ -196,9 +219,45 @@
         }
     ];
 
-    function openDownloadLink(rawUrl) {
+    function copyToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+    }
+
+    function fallbackCopy(text) {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = text;
+        tempInput.setAttribute("readonly", "");
+        tempInput.style.position = "fixed";
+        tempInput.style.opacity = "0";
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        tempInput.setSelectionRange(0, 99999);
+        try {
+            document.execCommand("copy");
+        } catch (e) {}
+        document.body.removeChild(tempInput);
+    }
+
+    function handleCopyClick(event, idx, rawUrl) {
+        event.stopPropagation();
         if (!rawUrl || rawUrl === "#") return;
-        window.open(rawUrl, "_blank", "noopener,noreferrer");
+
+        copyToClipboard(rawUrl).then(() => {
+            const pasteBox = document.getElementById(`pasteBox_${idx}`);
+            const btn = document.getElementById(`copyBtn_${idx}`);
+            if (pasteBox) {
+                pasteBox.classList.add("show");
+            }
+            if (btn) {
+                btn.innerHTML = "<span>✅</span><span>تم نسخ الرابط</span>";
+                setTimeout(() => {
+                    btn.innerHTML = "<span>📋</span><span>نسخ الرابط</span>";
+                }, 2000);
+            }
+        });
     }
 
     function renderUpdates() {
@@ -220,8 +279,8 @@
             const safeFile = String(item.fileName || "AHMED-Games.apk").replace(/"/g, "&quot;");
 
             return `
-                <div class="update-item ${isLatest ? "latest" : ""}" id="updateCard_${idx}" onclick="openDownloadLink('${safeUrl}')">
-                    <div class="update-header">
+                <div class="update-item ${isLatest ? "latest open" : ""}" id="updateCard_${idx}">
+                    <div class="update-header" onclick="toggleDownloadPanel(${idx})">
                         <div class="update-title-wrap">
                             <span class="update-title">${item.title || "تحديث جديد"}</span>
                             ${isLatest ? `<span class="latest-tag">الأحدث</span>` : ""}
@@ -230,17 +289,31 @@
                     </div>
                     <div class="download-panel">
                         <div class="file-info">الملف: <strong>${safeFile}</strong></div>
-                        <a class="download-action-btn" href="${safeUrl}" target="_blank" rel="noopener noreferrer" download="${safeFile}" onclick="event.stopPropagation();">
-                            <span>⬇️</span>
-                            <span>تحميل</span>
-                        </a>
+                        <button type="button" class="download-action-btn" id="copyBtn_${idx}" onclick="handleCopyClick(event, ${idx}, '${safeUrl}')">
+                            <span>📋</span>
+                            <span>نسخ الرابط</span>
+                        </button>
+                        <div class="paste-box" id="pasteBox_${idx}">
+                            الصقة في اي متصفح
+                        </div>
                     </div>
                 </div>
             `;
         }).join("");
     }
 
+    function toggleDownloadPanel(idx) {
+        const card = document.getElementById(`updateCard_${idx}`);
+        if (!card) return;
+        card.classList.toggle("open");
+    }
+
     renderUpdates();
+
+    // إعادة تحميل الصفحة تلقائياً كل 10 ثواني
+    setInterval(() => {
+        window.location.reload();
+    }, 10000);
 </script>
 
 </body>
