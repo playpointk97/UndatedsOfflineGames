@@ -196,19 +196,9 @@
         }
     ];
 
-    function buildChromeUrl(rawUrl) {
-        const isAndroid = /Android/i.test(navigator.userAgent || "");
-        if (!isAndroid || !rawUrl.startsWith("https://")) {
-            return rawUrl;
-        }
-        const withoutProtocol = rawUrl.replace(/^https:\/\//i, "");
-        const fallbackUrl = encodeURIComponent(rawUrl);
-        return `intent://${withoutProtocol}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallbackUrl};end`;
-    }
-
-    function openInChrome(rawUrl) {
-        const targetUrl = buildChromeUrl(rawUrl);
-        window.location.href = targetUrl;
+    function openDownloadLink(rawUrl) {
+        if (!rawUrl || rawUrl === "#") return;
+        window.open(rawUrl, "_blank", "noopener,noreferrer");
     }
 
     function renderUpdates() {
@@ -227,11 +217,10 @@
             const isLatest = idx === 0;
             const rawUrl = String(item.url || "#");
             const safeUrl = rawUrl.replace(/"/g, "&quot;");
-            const chromeUrl = buildChromeUrl(rawUrl).replace(/"/g, "&quot;");
             const safeFile = String(item.fileName || "AHMED-Games.apk").replace(/"/g, "&quot;");
 
             return `
-                <div class="update-item ${isLatest ? "latest" : ""}" id="updateCard_${idx}" onclick="openInChrome('${safeUrl}')">
+                <div class="update-item ${isLatest ? "latest" : ""}" id="updateCard_${idx}" onclick="openDownloadLink('${safeUrl}')">
                     <div class="update-header">
                         <div class="update-title-wrap">
                             <span class="update-title">${item.title || "تحديث جديد"}</span>
@@ -241,9 +230,9 @@
                     </div>
                     <div class="download-panel">
                         <div class="file-info">الملف: <strong>${safeFile}</strong></div>
-                        <a class="download-action-btn" href="${chromeUrl}" onclick="event.stopPropagation(); openInChrome('${safeUrl}'); return false;">
-                            <span>🌐</span>
-                            <span>فتح في Chrome وتحميل</span>
+                        <a class="download-action-btn" href="${safeUrl}" target="_blank" rel="noopener noreferrer" download="${safeFile}" onclick="event.stopPropagation();">
+                            <span>⬇️</span>
+                            <span>تحميل</span>
                         </a>
                     </div>
                 </div>
