@@ -98,6 +98,7 @@
             padding: 16px;
             box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
             transition: 0.2s;
+            cursor: pointer;
         }
 
         .update-item.latest {
@@ -109,7 +110,6 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            cursor: pointer;
         }
 
         .update-title-wrap {
@@ -141,14 +141,9 @@
         }
 
         .download-panel {
-            display: none;
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .update-item.open .download-panel {
-            display: block;
         }
 
         .file-info {
@@ -192,7 +187,6 @@
 </div>
 
 <script>
-    // ضع التحديثات بالترتيب الذي تريده: أول عنصر سيظهر في الأعلى (أحدث تحديث) والباقي بالأسفل
     const UPDATES_LIST = [
         {
             title: "Offline Games V 1.1",
@@ -201,6 +195,21 @@
             url: "https://drive.usercontent.google.com/download?id=1fr08UjxqFkrskeb25roHXtUmFP7uOhqt&export=download&authuser=0"
         }
     ];
+
+    function buildChromeUrl(rawUrl) {
+        const isAndroid = /Android/i.test(navigator.userAgent || "");
+        if (!isAndroid || !rawUrl.startsWith("https://")) {
+            return rawUrl;
+        }
+        const withoutProtocol = rawUrl.replace(/^https:\/\//i, "");
+        const fallbackUrl = encodeURIComponent(rawUrl);
+        return `intent://${withoutProtocol}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallbackUrl};end`;
+    }
+
+    function openInChrome(rawUrl) {
+        const targetUrl = buildChromeUrl(rawUrl);
+        window.location.href = targetUrl;
+    }
 
     function renderUpdates() {
         const emptyEl = document.getElementById("emptyUpdatesMsg");
@@ -216,12 +225,14 @@
 
         listEl.innerHTML = UPDATES_LIST.map((item, idx) => {
             const isLatest = idx === 0;
-            const safeUrl = String(item.url || "#").replace(/"/g, "&quot;");
+            const rawUrl = String(item.url || "#");
+            const safeUrl = rawUrl.replace(/"/g, "&quot;");
+            const chromeUrl = buildChromeUrl(rawUrl).replace(/"/g, "&quot;");
             const safeFile = String(item.fileName || "AHMED-Games.apk").replace(/"/g, "&quot;");
 
             return `
-                <div class="update-item ${isLatest ? "latest open" : ""}" id="updateCard_${idx}">
-                    <div class="update-header" onclick="toggleDownloadPanel(${idx})">
+                <div class="update-item ${isLatest ? "latest" : ""}" id="updateCard_${idx}" onclick="openInChrome('${safeUrl}')">
+                    <div class="update-header">
                         <div class="update-title-wrap">
                             <span class="update-title">${item.title || "تحديث جديد"}</span>
                             ${isLatest ? `<span class="latest-tag">الأحدث</span>` : ""}
@@ -230,20 +241,14 @@
                     </div>
                     <div class="download-panel">
                         <div class="file-info">الملف: <strong>${safeFile}</strong></div>
-                        <a class="download-action-btn" href="${safeUrl}" target="_blank" rel="noopener noreferrer" download="${safeFile}">
-                            <span>⬇️</span>
-                            <span>تحميل</span>
+                        <a class="download-action-btn" href="${chromeUrl}" onclick="event.stopPropagation(); openInChrome('${safeUrl}'); return false;">
+                            <span>🌐</span>
+                            <span>فتح في Chrome وتحميل</span>
                         </a>
                     </div>
                 </div>
             `;
         }).join("");
-    }
-
-    function toggleDownloadPanel(idx) {
-        const card = document.getElementById(`updateCard_${idx}`);
-        if (!card) return;
-        card.classList.toggle("open");
     }
 
     renderUpdates();
