@@ -8,9 +8,11 @@
     <style>
         :root {
             --bg-dark: #060a12;
-            --card-bg: rgba(15, 24, 44, 0.9);
+            --card-bg: rgba(15, 24, 44, 0.92);
             --neon-green: #00ff88;
             --neon-blue: #00d4ff;
+            --danger-red: #ff3b5c;
+            --danger-bg: rgba(255, 59, 92, 0.14);
             --gold: #ffcc00;
             --text-main: #ffffff;
             --text-muted: #8fa1bd;
@@ -104,6 +106,10 @@
             border-color: rgba(0, 255, 136, 0.45);
         }
 
+        .update-item.blocked {
+            border-color: rgba(255, 59, 92, 0.45);
+        }
+
         .update-header {
             display: flex;
             align-items: flex-start;
@@ -115,7 +121,7 @@
         .update-title-block {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
         }
 
         .update-title-wrap {
@@ -138,6 +144,20 @@
             background: var(--neon-green);
             padding: 2px 8px;
             border-radius: 20px;
+        }
+
+        .blocked-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--danger-bg);
+            border: 1px solid rgba(255, 59, 92, 0.65);
+            color: #ff8ca0;
+            font-size: 0.78rem;
+            font-weight: 900;
+            padding: 5px 10px;
+            border-radius: 10px;
+            line-height: 1.4;
         }
 
         .update-changes {
@@ -187,6 +207,11 @@
             cursor: pointer;
         }
 
+        .download-action-btn.locked-btn {
+            background: linear-gradient(135deg, #ff3b5c, #b81432);
+            color: #ffffff;
+        }
+
         .paste-box {
             display: none;
             margin-top: 10px;
@@ -202,6 +227,98 @@
 
         .paste-box.show {
             display: block;
+        }
+
+        /* واجهة إدخال الكود السري */
+        .secret-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 6, 12, 0.84);
+            backdrop-filter: blur(6px);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .secret-modal-backdrop.show {
+            display: flex;
+        }
+
+        .secret-modal {
+            width: 100%;
+            max-width: 390px;
+            background: #0d1629;
+            border: 1px solid rgba(255, 59, 92, 0.55);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: center;
+        }
+
+        .secret-modal-title {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #ffffff;
+        }
+
+        .secret-modal-sub {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .secret-input {
+            width: 100%;
+            background: #060b14;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            padding: 11px 12px;
+            color: #ffffff;
+            font-size: 0.96rem;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+        }
+
+        .secret-input:focus {
+            border-color: var(--neon-blue);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            border: none;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-weight: 900;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .modal-btn.confirm {
+            background: linear-gradient(135deg, var(--neon-blue), #0088cc);
+            color: #04101a;
+        }
+
+        .modal-btn.close {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .modal-feedback {
+            min-height: 20px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #ff8ca0;
         }
     </style>
 </head>
@@ -222,21 +339,50 @@
     <div id="updatesList" class="updates-list"></div>
 </div>
 
+<!-- واجهة إدخال الكود السري للتحديثات المحظورة -->
+<div class="secret-modal-backdrop" id="secretModalBackdrop" onclick="closeSecretModal(event)">
+    <div class="secret-modal" onclick="event.stopPropagation()">
+        <div class="secret-modal-title">🔒 هذا التحديث محظور</div>
+        <div class="secret-modal-sub">
+            ادخل الكود السري للمتابعة ونسخ رابط هذا التحديث:
+        </div>
+        <input type="password" id="secretCodeInput" class="secret-input" placeholder="ادخل الكود السري" autocomplete="off">
+        <div class="modal-feedback" id="secretModalFeedback"></div>
+        <div class="modal-actions">
+            <button type="button" class="modal-btn confirm" onclick="verifySecretCode()">تأكيد الكود</button>
+            <button type="button" class="modal-btn close" onclick="hideSecretModal()">إغلاق</button>
+        </div>
+    </div>
+</div>
+
 <script>
+    const SECRET_CODE = "157538524569";
+    let pendingBlockedTarget = null;
+
     const UPDATES_LIST = [
+        {
+            title: "GAMES OFFLINE V 1.2",
+            changes: "آخر إصدار متاح للجميع",
+            date: "2026-12-01",
+            fileName: "Game.Offline_1.2.apk",
+            url: "https://github.com/playpointk97/download/releases/download/V1.2/Game.Offline_1.2.apk",
+            blocked: false
+        },
         {
             title: "Games Offline V 1.2",
             changes: "التعديلات: اضافة لعبة القنبلة",
             date: "2026-12-01",
             fileName: "Games-Offline-V-1.2.apk",
-            url: "https://drive.usercontent.google.com/download?id=1bemewUU7rdSbxkqcQxdNwAEmtTcxI6-H&export=download&authuser=0"
+            url: "https://drive.usercontent.google.com/download?id=1bemewUU7rdSbxkqcQxdNwAEmtTcxI6-H&export=download&authuser=0",
+            blocked: true
         },
         {
             title: "Offline Games V 1.1",
             changes: "",
             date: "2026-11-30",
             fileName: "Offline-Games-V-1.1.apk",
-            url: "https://drive.usercontent.google.com/download?id=1fr08UjxqFkrskeb25roHXtUmFP7uOhqt&export=download&authuser=0"
+            url: "https://drive.usercontent.google.com/download?id=1fr08UjxqFkrskeb25roHXtUmFP7uOhqt&export=download&authuser=0",
+            blocked: true
         }
     ];
 
@@ -262,10 +408,7 @@
         document.body.removeChild(tempInput);
     }
 
-    function handleCopyClick(event, idx, rawUrl) {
-        event.stopPropagation();
-        if (!rawUrl || rawUrl === "#") return;
-
+    function completeAllowedCopy(idx, rawUrl) {
         copyToClipboard(rawUrl).then(() => {
             const pasteBox = document.getElementById(`pasteBox_${idx}`);
             const btn = document.getElementById(`copyBtn_${idx}`);
@@ -279,6 +422,63 @@
                 }, 2000);
             }
         });
+    }
+
+    function openSecretModal(idx, rawUrl) {
+        pendingBlockedTarget = { idx, rawUrl };
+        const backdrop = document.getElementById("secretModalBackdrop");
+        const input = document.getElementById("secretCodeInput");
+        const feedback = document.getElementById("secretModalFeedback");
+        if (feedback) {
+            feedback.textContent = "";
+        }
+        if (input) {
+            input.value = "";
+        }
+        if (backdrop) {
+            backdrop.classList.add("show");
+            setTimeout(() => input && input.focus(), 60);
+        }
+    }
+
+    function hideSecretModal() {
+        const backdrop = document.getElementById("secretModalBackdrop");
+        if (backdrop) {
+            backdrop.classList.remove("show");
+        }
+        pendingBlockedTarget = null;
+    }
+
+    function closeSecretModal(event) {
+        if (event.target && event.target.id === "secretModalBackdrop") {
+            hideSecretModal();
+        }
+    }
+
+    function verifySecretCode() {
+        const input = document.getElementById("secretCodeInput");
+        const feedback = document.getElementById("secretModalFeedback");
+        const entered = input ? input.value.trim() : "";
+
+        if (entered === SECRET_CODE && pendingBlockedTarget) {
+            const { idx, rawUrl } = pendingBlockedTarget;
+            hideSecretModal();
+            completeAllowedCopy(idx, rawUrl);
+        } else if (feedback) {
+            feedback.textContent = "❌ الكود السري غير صحيح";
+        }
+    }
+
+    function handleCopyClick(event, idx, rawUrl, isBlocked) {
+        event.stopPropagation();
+        if (!rawUrl || rawUrl === "#") return;
+
+        if (isBlocked) {
+            openSecretModal(idx, rawUrl);
+            return;
+        }
+
+        completeAllowedCopy(idx, rawUrl);
     }
 
     function renderUpdates() {
@@ -295,27 +495,32 @@
 
         listEl.innerHTML = UPDATES_LIST.map((item, idx) => {
             const isLatest = idx === 0;
+            const isBlocked = Boolean(item.blocked);
             const rawUrl = String(item.url || "#");
-            const safeUrl = rawUrl.replace(/"/g, "&quot;");
+            const safeUrl = rawUrl.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
             const safeFile = String(item.fileName || "AHMED-Games.apk").replace(/"/g, "&quot;");
             const changesHtml = item.changes ? `<div class="update-changes">${item.changes}</div>` : "";
+            const blockedHtml = isBlocked
+                ? `<div class="blocked-banner"><span>❌</span><span>⚠️</span><span>ممنوع التحميل، تم ايقاف التحميل من قبل المطور</span></div>`
+                : "";
 
             return `
-                <div class="update-item ${isLatest ? "latest open" : ""}" id="updateCard_${idx}">
+                <div class="update-item ${isLatest ? "latest" : ""} ${isBlocked ? "blocked" : ""} open" id="updateCard_${idx}">
                     <div class="update-header" onclick="toggleDownloadPanel(${idx})">
                         <div class="update-title-block">
                             <div class="update-title-wrap">
                                 <span class="update-title">${item.title || "تحديث جديد"}</span>
                                 ${isLatest ? `<span class="latest-tag">الأحدث</span>` : ""}
                             </div>
+                            ${blockedHtml}
                             ${changesHtml}
                         </div>
                         <span class="update-date">${item.date || ""}</span>
                     </div>
                     <div class="download-panel">
                         <div class="file-info">الملف: <strong>${safeFile}</strong></div>
-                        <button type="button" class="download-action-btn" id="copyBtn_${idx}" onclick="handleCopyClick(event, ${idx}, '${safeUrl}')">
-                            <span>📋</span>
+                        <button type="button" class="download-action-btn ${isBlocked ? "locked-btn" : ""}" id="copyBtn_${idx}" onclick="handleCopyClick(event, ${idx}, '${safeUrl}', ${isBlocked})">
+                            <span>${isBlocked ? "🔒" : "📋"}</span>
                             <span>نسخ الرابط</span>
                         </button>
                         <div class="paste-box" id="pasteBox_${idx}">
