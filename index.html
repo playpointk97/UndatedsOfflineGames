@@ -106,10 +106,16 @@
 
         .update-header {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 10px;
             cursor: pointer;
+        }
+
+        .update-title-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
         }
 
         .update-title-wrap {
@@ -132,6 +138,13 @@
             background: var(--neon-green);
             padding: 2px 8px;
             border-radius: 20px;
+        }
+
+        .update-changes {
+            font-size: 0.84rem;
+            color: var(--neon-blue);
+            font-weight: 700;
+            line-height: 1.5;
         }
 
         .update-date {
@@ -212,7 +225,15 @@
 <script>
     const UPDATES_LIST = [
         {
+            title: "Games Offline V 1.2",
+            changes: "التعديلات: اضافة لعبة القنبلة",
+            date: "2026-12-01",
+            fileName: "Games-Offline-V-1.2.apk",
+            url: "https://drive.usercontent.google.com/download?id=1bemewUU7rdSbxkqcQxdNwAEmtTcxI6-H&export=download&authuser=0"
+        },
+        {
             title: "Offline Games V 1.1",
+            changes: "",
             date: "2026-11-30",
             fileName: "Offline-Games-V-1.1.apk",
             url: "https://drive.usercontent.google.com/download?id=1fr08UjxqFkrskeb25roHXtUmFP7uOhqt&export=download&authuser=0"
@@ -277,13 +298,17 @@
             const rawUrl = String(item.url || "#");
             const safeUrl = rawUrl.replace(/"/g, "&quot;");
             const safeFile = String(item.fileName || "AHMED-Games.apk").replace(/"/g, "&quot;");
+            const changesHtml = item.changes ? `<div class="update-changes">${item.changes}</div>` : "";
 
             return `
                 <div class="update-item ${isLatest ? "latest open" : ""}" id="updateCard_${idx}">
                     <div class="update-header" onclick="toggleDownloadPanel(${idx})">
-                        <div class="update-title-wrap">
-                            <span class="update-title">${item.title || "تحديث جديد"}</span>
-                            ${isLatest ? `<span class="latest-tag">الأحدث</span>` : ""}
+                        <div class="update-title-block">
+                            <div class="update-title-wrap">
+                                <span class="update-title">${item.title || "تحديث جديد"}</span>
+                                ${isLatest ? `<span class="latest-tag">الأحدث</span>` : ""}
+                            </div>
+                            ${changesHtml}
                         </div>
                         <span class="update-date">${item.date || ""}</span>
                     </div>
